@@ -7,28 +7,86 @@
   <title>කාලගුණය — ගම්පහ & කොළඹ</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
       --text: #f8fafc;
-      --muted: #94a3b8;
+      --muted: rgba(248, 250, 252, 0.78);
+      --glass: rgba(15, 23, 42, 0.42);
+      --glass-strong: rgba(15, 23, 42, 0.58);
+      --border: rgba(255, 255, 255, 0.16);
       --accent: #38bdf8;
-      --rain: #60a5fa;
-      --border: #334155;
+      --rain: #7dd3fc;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
       color: var(--text);
       min-height: 100vh;
       padding: 16px;
       display: flex;
       justify-content: center;
+      position: relative;
+      overflow-x: hidden;
+      background: linear-gradient(160deg, #0f172a 0%, #1e3a5f 55%, #0c1f38 100%);
+      transition: background 0.8s ease;
+    }
+
+    /* Dynamic Weather Backgrounds */
+    body.bg-clear-day {
+      background: linear-gradient(165deg, #0ea5e9 0%, #2563eb 50%, #1e3a8a 100%);
+    }
+    body.bg-clear-night {
+      background: linear-gradient(165deg, #090d1a 0%, #172554 55%, #0f172a 100%);
+    }
+    body.bg-cloudy {
+      background: linear-gradient(165deg, #334155 0%, #475569 55%, #1e293b 100%);
+    }
+    body.bg-rain {
+      background: linear-gradient(165deg, #1e293b 0%, #0f172a 55%, #082f49 100%);
+    }
+    body.bg-storm {
+      background: linear-gradient(165deg, #09090b 0%, #1e1b4b 55%, #0f172a 100%);
+    }
+
+    /* Ambient Glow Blobs */
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(70px);
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.45;
+      transition: background 0.8s ease;
+    }
+    body::before {
+      width: 260px; height: 260px;
+      top: -60px; right: -50px;
+      background: #38bdf8;
+    }
+    body::after {
+      width: 240px; height: 240px;
+      bottom: -40px; left: -60px;
+      background: #6366f1;
+    }
+    body.bg-clear-day::before { background: #fde047; opacity: 0.35; }
+    body.bg-rain::before { background: #0284c7; }
+    body.bg-storm::before { background: #4c1d95; }
+
+    /* Optional Rain Canvas Overlay */
+    #rainCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
     }
 
     .app {
+      position: relative;
+      z-index: 1;
       width: 100%;
       max-width: 440px;
       display: flex;
@@ -42,24 +100,28 @@
       align-items: center;
     }
 
-    h1 { font-size: 1.2rem; font-weight: 700; }
+    h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.2px; }
 
     .status {
-      font-size: 0.75rem;
-      color: var(--muted);
-      background: var(--card);
-      padding: 4px 10px;
+      font-size: 0.72rem;
+      color: var(--text);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 5px 11px;
       border-radius: 999px;
       border: 1px solid var(--border);
     }
 
     .tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      background: var(--card);
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       padding: 6px;
-      border-radius: 12px;
+      border-radius: 14px;
       border: 1px solid var(--border);
     }
 
@@ -67,23 +129,38 @@
       border: none;
       background: transparent;
       color: var(--muted);
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 0.95rem;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.92rem;
       font-weight: 600;
       cursor: pointer;
+      transition: all 0.2s ease;
     }
 
     .tab.active {
-      background: var(--accent);
+      background: rgba(255, 255, 255, 0.92);
       color: #0f172a;
     }
 
+    .tab-gps {
+      padding: 10px 12px;
+      font-size: 1rem;
+    }
+
     .card {
-      background: var(--card);
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 18px;
       padding: 18px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22);
+    }
+
+    .city-badge {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
     }
 
     .hero {
@@ -93,7 +170,7 @@
     }
 
     .temp {
-      font-size: 3rem;
+      font-size: 3.3rem;
       font-weight: 800;
       line-height: 1;
     }
@@ -104,7 +181,10 @@
       font-size: 0.95rem;
     }
 
-    .icon { font-size: 3rem; }
+    .icon {
+      font-size: 3.3rem;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28));
+    }
 
     .stats {
       display: grid;
@@ -116,11 +196,11 @@
       text-align: center;
     }
 
-    .stat-label { font-size: 0.75rem; color: var(--muted); }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
     .stat-val { font-size: 1rem; font-weight: 700; margin-top: 4px; color: var(--rain); }
 
-    .hourly-title {
-      font-size: 0.9rem;
+    .section-title {
+      font-size: 0.86rem;
       font-weight: 600;
       margin-bottom: 10px;
       color: var(--muted);
@@ -128,50 +208,81 @@
 
     .hourly-list {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       overflow-x: auto;
       padding-bottom: 6px;
+      scrollbar-width: thin;
     }
 
     .hour-item {
-      min-width: 72px;
-      background: #0f172a;
+      min-width: 68px;
+      background: var(--glass-strong);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 8px;
+      border-radius: 13px;
+      padding: 10px 6px;
       text-align: center;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
+      flex-shrink: 0;
     }
 
     .hour-rain {
       color: var(--rain);
       font-weight: 700;
       margin-top: 4px;
-      font-size: 0.8rem;
+      font-size: 0.75rem;
     }
+
+    .daily-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .day-row {
+      display: grid;
+      grid-template-columns: 1.2fr 0.6fr 0.8fr 1fr;
+      align-items: center;
+      background: var(--glass-strong);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.86rem;
+    }
+
+    .day-name { font-weight: 600; }
+    .day-icon { text-align: center; font-size: 1.2rem; }
+    .day-rain { text-align: center; color: var(--rain); font-size: 0.8rem; font-weight: 600; }
+    .day-temps { text-align: right; font-weight: 700; }
+    .day-min { color: var(--muted); font-weight: 500; }
 
     .actions {
       display: flex;
       gap: 8px;
       align-items: center;
       justify-content: space-between;
+      margin-bottom: 8px;
     }
 
     button.refresh {
-      background: var(--card);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       color: var(--text);
       border: 1px solid var(--border);
       padding: 8px 14px;
       border-radius: 10px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
+      font-weight: 600;
       cursor: pointer;
     }
 
-    .updated { font-size: 0.75rem; color: var(--muted); }
-    .error { color: #fca5a5; font-size: 0.85rem; margin-top: 8px; }
+    .updated { font-size: 0.74rem; color: var(--muted); }
+    .error { color: #fecaca; font-size: 0.82rem; margin-top: 10px; }
   </style>
 </head>
-<body>
+<body class="bg-cloudy">
+  <canvas id="rainCanvas"></canvas>
+
   <main class="app">
     <header>
       <h1>කාලගුණය 🇱🇰</h1>
@@ -181,9 +292,11 @@
     <div class="tabs">
       <button class="tab active" data-city="gampaha">ගම්පහ</button>
       <button class="tab" data-city="colombo">කොළඹ</button>
+      <button class="tab tab-gps" id="gpsBtn" title="මගේ ස්ථානය (GPS)">📍</button>
     </div>
 
     <section class="card">
+      <div id="cityLabel" class="city-badge">ගම්පහ</div>
       <div class="hero">
         <div>
           <div id="temp" class="temp">--°</div>
@@ -211,8 +324,13 @@
     </section>
 
     <section class="card">
-      <div class="hourly-title">ඊළඟ පැය 12 (උෂ්ණත්වය සහ වැසි)</div>
+      <div class="section-title">ඊළඟ පැය 12 (උෂ්ණත්වය සහ වැසි)</div>
       <div id="hourly" class="hourly-list"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">දින 7ක පුරෝකථනය</div>
+      <div id="daily" class="daily-list"></div>
     </section>
 
     <div class="actions">
@@ -228,44 +346,108 @@
     };
 
     const WMO = {
-      0: ["පැහැදිලි අහස", "☀️"],
-      1: ["බොහෝ දුරට පැහැදිලි", "🌤️"],
-      2: ["මඳක් වලාකුළු සහිත", "⛅"],
-      3: ["වලාකුළු සහිත", "☁️"],
-      45: ["මීදුම", "🌫️"],
-      48: ["ඝන මීදුම", "🌫️"],
-      51: ["සැහැල්ලු පොද වැස්ස", "🌦️"],
-      53: ["පොද වැස්ස", "🌦️"],
-      55: ["තද පොද වැස්ස", "🌧️"],
-      61: ["සැහැල්ලු වැස්ස", "🌦️"],
-      63: ["මධ්‍යම වැස්ස", "🌧️"],
-      65: ["තද වැස්ස", "🌧️"],
-      80: ["වැසි වාර", "🌦️"],
-      81: ["මධ්‍යම වැසි වාර", "🌧️"],
-      82: ["අධික වැසි වාර", "⛈️"],
-      95: ["ගිඟුරුම් සහිත වැස්ස", "⛈️"],
-      96: ["ගිඟුරුම් සහිත තද වැස්ස", "⛈️"],
-      99: ["දරුණු කුණාටු වැස්ස", "⛈️"]
+      0: ["පැහැදිලි අහස", "☀️", "clear"],
+      1: ["බොහෝ දුරට පැහැදිලි", "🌤️", "clear"],
+      2: ["මඳක් වලාකුළු සහිත", "⛅", "cloudy"],
+      3: ["වලාකුළු සහිත", "☁️", "cloudy"],
+      45: ["මීදුම", "🌫️", "cloudy"],
+      48: ["ඝන මීදුම", "🌫️", "cloudy"],
+      51: ["සැහැල්ලු පොද වැස්ස", "🌦️", "rain"],
+      53: ["පොද වැස්ස", "🌦️", "rain"],
+      55: ["තද පොද වැස්ස", "🌧️", "rain"],
+      61: ["සැහැල්ලු වැස්ස", "🌦️", "rain"],
+      63: ["මධ්‍යම වැස්ස", "🌧️", "rain"],
+      65: ["තද වැස්ස", "🌧️", "rain"],
+      80: ["වැසි වාර", "🌦️", "rain"],
+      81: ["මධ්‍යම වැසි වාර", "🌧️", "rain"],
+      82: ["අධික වැසි වාර", "⛈️", "storm"],
+      95: ["ගිඟුරුම් සහිත වැස්ස", "⛈️", "storm"],
+      96: ["ගිඟුරුම් සහිත තද වැස්ස", "⛈️", "storm"],
+      99: ["දරුණු කුණාටු වැස්ස", "⛈️", "storm"]
     };
 
-    let currentCity = "gampaha";
+    const DAY_NAMES = ["ඉරිදා", "සඳුදා", "අඟහ.", "බදාදා", "බ්‍රහස්.", "සිකු.", "සෙන."];
+
+    let currentKey = "gampaha";
+    let currentCoords = { ...CITIES.gampaha };
+    let isRaining = false;
 
     const $ = (id) => document.getElementById(id);
 
-    function cacheKey(city) {
-      return `weather_cache_${city}`;
+    // Subtle rain animation on canvas
+    const canvas = $("rainCanvas");
+    const ctx = canvas.getContext("2d");
+    let drops = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function initDrops() {
+      drops = Array.from({ length: 75 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        len: 10 + Math.random() * 14,
+        speed: 6 + Math.random() * 7
+      }));
+    }
+    initDrops();
+
+    function animateRain() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (isRaining) {
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.35)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (const d of drops) {
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - 2, d.y + d.len);
+          d.y += d.speed;
+          d.x -= 0.7;
+          if (d.y > canvas.height) {
+            d.y = -20;
+            d.x = Math.random() * canvas.width;
+          }
+        }
+        ctx.stroke();
+      }
+      requestAnimationFrame(animateRain);
+    }
+    animateRain();
+
+    function applyBackground(theme, isDay = 1) {
+      document.body.classList.remove("bg-clear-day", "bg-clear-night", "bg-cloudy", "bg-rain", "bg-storm");
+      if (theme === "clear") {
+        document.body.classList.add(isDay ? "bg-clear-day" : "bg-clear-night");
+        isRaining = false;
+      } else if (theme === "rain") {
+        document.body.classList.add("bg-rain");
+        isRaining = true;
+      } else if (theme === "storm") {
+        document.body.classList.add("bg-storm");
+        isRaining = true;
+      } else {
+        document.body.classList.add("bg-cloudy");
+        isRaining = false;
+      }
     }
 
-    function saveCache(city, data) {
-      localStorage.setItem(cacheKey(city), JSON.stringify({
+    function cacheKey(key) { return `weather_cache_v2_${key}`; }
+
+    function saveCache(key, name, data) {
+      localStorage.setItem(cacheKey(key), JSON.stringify({
+        name,
         savedAt: new Date().toISOString(),
         data
       }));
     }
 
-    function loadCache(city) {
+    function loadCache(key) {
       try {
-        const raw = localStorage.getItem(cacheKey(city));
+        const raw = localStorage.getItem(cacheKey(key));
         return raw ? JSON.parse(raw) : null;
       } catch {
         return null;
@@ -273,20 +455,21 @@
     }
 
     function decodeWeather(code) {
-      return WMO[code] || ["විවිධ කාලගුණය", "🌡️"];
+      return WMO[code] || ["විවිධ කාලගුණය", "🌡️", "cloudy"];
     }
 
-    function render(payload, isOffline = false, savedAt = null) {
-      const { current, hourly } = payload;
-      const [label, icon] = decodeWeather(current.weather_code);
+    function render(name, payload, isOffline = false, savedAt = null) {
+      const { current, hourly, daily } = payload;
+      const [label, icon, theme] = decodeWeather(current.weather_code);
+      applyBackground(theme, current.is_day);
 
+      $("cityLabel").textContent = name;
       $("temp").textContent = `${Math.round(current.temperature_2m)}°C`;
       $("condition").textContent = label;
       $("icon").textContent = icon;
       $("wind").textContent = `${Math.round(current.wind_speed_10m)} km/h`;
       $("humidity").textContent = `${current.relative_humidity_2m}%`;
 
-      // Current hour rain probability
       const nowIso = current.time.slice(0, 13);
       let startIdx = hourly.time.findIndex((t) => t.startsWith(nowIso));
       if (startIdx < 0) startIdx = 0;
@@ -294,6 +477,7 @@
       const rainNow = hourly.precipitation_probability[startIdx] ?? 0;
       $("rain").textContent = `${rainNow}%`;
 
+      // Hourly 12h
       const list = $("hourly");
       list.innerHTML = "";
       for (let i = startIdx; i < Math.min(startIdx + 12, hourly.time.length); i++) {
@@ -313,6 +497,30 @@
         list.appendChild(el);
       }
 
+      // Daily 7 days
+      const dailyList = $("daily");
+      dailyList.innerHTML = "";
+      if (daily && daily.time) {
+        for (let i = 0; i < daily.time.length; i++) {
+          const d = new Date(daily.time[i] + "T00:00:00");
+          const dayLabel = i === 0 ? "අද" : i === 1 ? "හෙට" : DAY_NAMES[d.getDay()];
+          const [, dIcon] = decodeWeather(daily.weather_code[i]);
+          const maxT = Math.round(daily.temperature_2m_max[i]);
+          const minT = Math.round(daily.temperature_2m_min[i]);
+          const dRain = daily.precipitation_probability_max[i] ?? 0;
+
+          const row = document.createElement("div");
+          row.className = "day-row";
+          row.innerHTML = `
+            <div class="day-name">${dayLabel}</div>
+            <div class="day-icon">${dIcon}</div>
+            <div class="day-rain">💧 ${dRain}%</div>
+            <div class="day-temps">${maxT}° <span class="day-min">/ ${minT}°</span></div>
+          `;
+          dailyList.appendChild(row);
+        }
+      }
+
       const stamp = savedAt ? new Date(savedAt) : new Date();
       $("updated").textContent = `අවසන් යාවත්කාලීනය: ${stamp.toLocaleTimeString("si-LK", {
         hour: "2-digit",
@@ -321,9 +529,9 @@
       $("status").textContent = isOffline ? "Offline Cache" : "සජීවී (Online)";
     }
 
-    async function fetchWeather(city) {
-      const { lat, lon } = CITIES[city];
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Asia%2FColombo&forecast_days=2`;
+    async function fetchWeather(key, coords) {
+      const { lat, lon, name } = coords;
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FColombo&forecast_days=7`;
 
       $("error").textContent = "";
       $("status").textContent = "යාවත්කාලීන වෙමින්...";
@@ -332,12 +540,12 @@
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        saveCache(city, data);
-        render(data, false, new Date().toISOString());
+        saveCache(key, name, data);
+        render(name, data, false, new Date().toISOString());
       } catch (err) {
-        const cached = loadCache(city);
+        const cached = loadCache(key);
         if (cached) {
-          render(cached.data, true, cached.savedAt);
+          render(cached.name || name, cached.data, true, cached.savedAt);
           $("error").textContent = "අන්තර්ජාල සබඳතාව නැත — අවසන් cache දත්ත පෙන්වයි.";
         } else {
           $("status").textContent = "Offline";
@@ -346,27 +554,55 @@
       }
     }
 
-    // Tabs
-    document.querySelectorAll(".tab").forEach((btn) => {
+    function setActiveTab(el) {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    document.querySelectorAll(".tab[data-city]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentCity = btn.dataset.city;
-        const cached = loadCache(currentCity);
-        if (cached) render(cached.data, true, cached.savedAt);
-        fetchWeather(currentCity);
+        setActiveTab(btn);
+        currentKey = btn.dataset.city;
+        currentCoords = { ...CITIES[currentKey] };
+        const cached = loadCache(currentKey);
+        if (cached) render(cached.name || currentCoords.name, cached.data, true, cached.savedAt);
+        fetchWeather(currentKey, currentCoords);
       });
     });
 
-    $("refreshBtn").addEventListener("click", () => fetchWeather(currentCity));
+    $("gpsBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        $("error").textContent = "මෙම බ්‍රව්සරය GPS සඳහා සහය නොදක්වයි.";
+        return;
+      }
+      setActiveTab($("gpsBtn"));
+      $("status").textContent = "GPS සොයමින්...";
+      $("error").textContent = "";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentKey = "gps";
+          currentCoords = {
+            name: "මගේ ස්ථානය (GPS)",
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude
+          };
+          fetchWeather(currentKey, currentCoords);
+        },
+        () => {
+          $("status").textContent = "GPS දෝෂයක්";
+          $("error").textContent = "Location අවසරය ලබාදී නැත හෝ GPS ක්‍රියාත්මක නැත.";
+        },
+        { enableHighAccuracy: false, timeout: 10000 }
+      );
+    });
 
-    // Initial load: show cache instantly, then refresh
-    const initialCache = loadCache(currentCity);
-    if (initialCache) render(initialCache.data, true, initialCache.savedAt);
-    fetchWeather(currentCity);
+    $("refreshBtn").addEventListener("click", () => fetchWeather(currentKey, currentCoords));
 
-    // Optional PWA Manifest & Service Worker (works when served over HTTPS / localhost)
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    const initialCache = loadCache(currentKey);
+    if (initialCache) render(initialCache.name || currentCoords.name, initialCache.data, true, initialCache.savedAt);
+    fetchWeather(currentKey, currentCoords);
+
+    if (location.protocol === "https:" || location.hostname === "localhost") {
       const manifest = {
         name: "කාලගුණය — ගම්පහ & කොළඹ",
         short_name: "කාලගුණය",
