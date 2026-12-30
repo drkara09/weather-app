@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>කාලගුණය — ගම්පහ & කොළඹ</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --rain: #60a5fa;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    h1 { font-size: 1.2rem; font-weight: 700; }
+
+    .status {
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: var(--card);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      padding: 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .temp {
+      font-size: 3rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .condition {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .icon { font-size: 3rem; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .stat-label { font-size: 0.75rem; color: var(--muted); }
+    .stat-val { font-size: 1rem; font-weight: 700; margin-top: 4px; color: var(--rain); }
+
+    .hourly-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: var(--muted);
+    }
+
+    .hourly-list {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+
+    .hour-item {
+      min-width: 72px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+
+    .hour-rain {
+      color: var(--rain);
+      font-weight: 700;
+      margin-top: 4px;
+      font-size: 0.8rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    button.refresh {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .updated { font-size: 0.75rem; color: var(--muted); }
+    .error { color: #fca5a5; font-size: 0.85rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>කාලගුණය 🇱🇰</h1>
+      <span id="status" class="status">පූරණය වෙමින්...</span>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" data-city="gampaha">ගම්පහ</button>
+      <button class="tab" data-city="colombo">කොළඹ</button>
+    </div>
+
+    <section class="card">
+      <div class="hero">
+        <div>
+          <div id="temp" class="temp">--°</div>
+          <div id="condition" class="condition">දත්ත ලබාගනිමින්...</div>
+        </div>
+        <div id="icon" class="icon">⛅</div>
+      </div>
+
+      <div class="stats">
+        <div>
+          <div class="stat-label">වැසි සම්භාවිතාව</div>
+          <div id="rain" class="stat-val">--%</div>
+        </div>
+        <div>
+          <div class="stat-label">සුළඟ</div>
+          <div id="wind" class="stat-val">-- km/h</div>
+        </div>
+        <div>
+          <div class="stat-label">ආර්ද්‍රතාවය</div>
+          <div id="humidity" class="stat-val">--%</div>
+        </div>
+      </div>
+
+      <div id="error" class="error"></div>
+    </section>
+
+    <section class="card">
+      <div class="hourly-title">ඊළඟ පැය 12 (උෂ්ණත්වය සහ වැසි)</div>
+      <div id="hourly" class="hourly-list"></div>
+    </section>
+
+    <div class="actions">
+      <span id="updated" class="updated">අවසන් යාවත්කාලීනය: --</span>
+      <button id="refreshBtn" class="refresh">↻ අලුත් කරන්න</button>
+    </div>
+  </main>
+
+  <script>
+    const CITIES = {
+      gampaha: { name: "ගම්පහ", lat: 7.0917, lon: 79.9999 },
+      colombo: { name: "කොළඹ", lat: 6.9271, lon: 79.8612 }
+    };
+
+    const WMO = {
+      0: ["පැහැදිලි අහස", "☀️"],
+      1: ["බොහෝ දුරට පැහැදිලි", "🌤️"],
+      2: ["මඳක් වලාකුළු සහිත", "⛅"],
+      3: ["වලාකුළු සහිත", "☁️"],
+      45: ["මීදුම", "🌫️"],
+      48: ["ඝන මීදුම", "🌫️"],
+      51: ["සැහැල්ලු පොද වැස්ස", "🌦️"],
+      53: ["පොද වැස්ස", "🌦️"],
+      55: ["තද පොද වැස්ස", "🌧️"],
+      61: ["සැහැල්ලු වැස්ස", "🌦️"],
+      63: ["මධ්‍යම වැස්ස", "🌧️"],
+      65: ["තද වැස්ස", "🌧️"],
+      80: ["වැසි වාර", "🌦️"],
+      81: ["මධ්‍යම වැසි වාර", "🌧️"],
+      82: ["අධික වැසි වාර", "⛈️"],
+      95: ["ගිඟුරුම් සහිත වැස්ස", "⛈️"],
+      96: ["ගිඟුරුම් සහිත තද වැස්ස", "⛈️"],
+      99: ["දරුණු කුණාටු වැස්ස", "⛈️"]
+    };
+
+    let currentCity = "gampaha";
+
+    const $ = (id) => document.getElementById(id);
+
+    function cacheKey(city) {
+      return `weather_cache_${city}`;
+    }
+
+    function saveCache(city, data) {
+      localStorage.setItem(cacheKey(city), JSON.stringify({
+        savedAt: new Date().toISOString(),
+        data
+      }));
+    }
+
+    function loadCache(city) {
+      try {
+        const raw = localStorage.getItem(cacheKey(city));
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function decodeWeather(code) {
+      return WMO[code] || ["විවිධ කාලගුණය", "🌡️"];
+    }
+
+    function render(payload, isOffline = false, savedAt = null) {
+      const { current, hourly } = payload;
+      const [label, icon] = decodeWeather(current.weather_code);
+
+      $("temp").textContent = `${Math.round(current.temperature_2m)}°C`;
+      $("condition").textContent = label;
+      $("icon").textContent = icon;
+      $("wind").textContent = `${Math.round(current.wind_speed_10m)} km/h`;
+      $("humidity").textContent = `${current.relative_humidity_2m}%`;
+
+      // Current hour rain probability
+      const nowIso = current.time.slice(0, 13);
+      let startIdx = hourly.time.findIndex((t) => t.startsWith(nowIso));
+      if (startIdx < 0) startIdx = 0;
+
+      const rainNow = hourly.precipitation_probability[startIdx] ?? 0;
+      $("rain").textContent = `${rainNow}%`;
+
+      const list = $("hourly");
+      list.innerHTML = "";
+      for (let i = startIdx; i < Math.min(startIdx + 12, hourly.time.length); i++) {
+        const timeStr = hourly.time[i].slice(11, 16);
+        const tempVal = Math.round(hourly.temperature_2m[i]);
+        const rainVal = hourly.precipitation_probability[i] ?? 0;
+        const [, hIcon] = decodeWeather(hourly.weather_code[i]);
+
+        const el = document.createElement("div");
+        el.className = "hour-item";
+        el.innerHTML = `
+          <div>${timeStr}</div>
+          <div style="font-size:1.25rem;margin:4px 0">${hIcon}</div>
+          <div>${tempVal}°</div>
+          <div class="hour-rain">💧 ${rainVal}%</div>
+        `;
+        list.appendChild(el);
+      }
+
+      const stamp = savedAt ? new Date(savedAt) : new Date();
+      $("updated").textContent = `අවසන් යාවත්කාලීනය: ${stamp.toLocaleTimeString("si-LK", {
+        hour: "2-digit",
+        minute: "2-digit"
+      })}`;
+      $("status").textContent = isOffline ? "Offline Cache" : "සජීවී (Online)";
+    }
+
+    async function fetchWeather(city) {
+      const { lat, lon } = CITIES[city];
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Asia%2FColombo&forecast_days=2`;
+
+      $("error").textContent = "";
+      $("status").textContent = "යාවත්කාලීන වෙමින්...";
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        saveCache(city, data);
+        render(data, false, new Date().toISOString());
+      } catch (err) {
+        const cached = loadCache(city);
+        if (cached) {
+          render(cached.data, true, cached.savedAt);
+          $("error").textContent = "අන්තර්ජාල සබඳතාව නැත — අවසන් cache දත්ත පෙන්වයි.";
+        } else {
+          $("status").textContent = "Offline";
+          $("error").textContent = "දත්ත ලබාගැනීමට නොහැකි විය. අන්තර්ජාලය පරීක්ෂා කරන්න.";
+        }
+      }
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCity = btn.dataset.city;
+        const cached = loadCache(currentCity);
+        if (cached) render(cached.data, true, cached.savedAt);
+        fetchWeather(currentCity);
+      });
+    });
+
+    $("refreshBtn").addEventListener("click", () => fetchWeather(currentCity));
+
+    // Initial load: show cache instantly, then refresh
+    const initialCache = loadCache(currentCity);
+    if (initialCache) render(initialCache.data, true, initialCache.savedAt);
+    fetchWeather(currentCity);
+
+    // Optional PWA Manifest & Service Worker (works when served over HTTPS / localhost)
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      const manifest = {
+        name: "කාලගුණය — ගම්පහ & කොළඹ",
+        short_name: "කාලගුණය",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a"
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(link);
+    }
+  </script>
+</body>
+</html>
