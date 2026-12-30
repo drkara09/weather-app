@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ara's Weather" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Ara's Weather App</title>
+  <style>
+    :root {
+      --text: #f8fafc;
+      --muted: rgba(248, 250, 252, 0.72);
+      --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+      --glass-strong: linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.08) 100%);
+      --glass-border: rgba(255, 255, 255, 0.26);
+      --glass-highlight: rgba(255, 255, 255, 0.48);
+      --glass-shadow: 0 18px 40px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+      --rain: #7dd3fc;
+      --accent: #38bdf8;
+      --good: #4ade80;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px 36px;
+      display: flex;
+      justify-content: center;
+      position: relative;
+      overflow-x: hidden;
+      background: linear-gradient(160deg, #0b1220 0%, #1d3557 50%, #091322 100%);
+      transition: background 1s ease;
+    }
+
+    /* Dynamic Apple-style Weather Backgrounds */
+    body.bg-clear-day {
+      background: linear-gradient(165deg, #2563eb 0%, #38bdf8 48%, #0284c7 100%);
+    }
+    body.bg-clear-night {
+      background: linear-gradient(165deg, #050814 0%, #0f172a 48%, #1e1b4b 100%);
+    }
+    body.bg-cloudy {
+      background: linear-gradient(165deg, #334155 0%, #475569 50%, #1e293b 100%);
+    }
+    body.bg-rain {
+      background: linear-gradient(165deg, #0f172a 0%, #1e3a5f 52%, #082f49 100%);
+    }
+    body.bg-storm {
+      background: linear-gradient(165deg, #09090b 0%, #1e1b4b 50%, #0f172a 100%);
+    }
+
+    /* Floating Liquid Orbs behind Glass */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(55px);
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.58;
+      animation: floatOrb 16s ease-in-out infinite alternate;
+      transition: background 1s ease;
+    }
+    .orb-1 {
+      width: 280px;
+      height: 280px;
+      top: -60px;
+      right: -70px;
+      background: radial-gradient(circle, #38bdf8 0%, rgba(56, 189, 248, 0) 70%);
+    }
+    .orb-2 {
+      width: 260px;
+      height: 260px;
+      bottom: 10%;
+      left: -80px;
+      background: radial-gradient(circle, #818cf8 0%, rgba(129, 140, 248, 0) 70%);
+      animation-delay: -5s;
+    }
+    .orb-3 {
+      width: 200px;
+      height: 200px;
+      top: 42%;
+      right: -50px;
+      background: radial-gradient(circle, #f472b6 0%, rgba(244, 114, 182, 0) 70%);
+      opacity: 0.25;
+      animation-delay: -9s;
+    }
+    body.bg-clear-day .orb-1 {
+      background: radial-gradient(circle, #fde047 0%, rgba(253, 224, 71, 0) 70%);
+      opacity: 0.72;
+    }
+    body.bg-rain .orb-1 {
+      background: radial-gradient(circle, #0ea5e9 0%, rgba(14, 165, 233, 0) 70%);
+    }
+    body.bg-storm .orb-1 {
+      background: radial-gradient(circle, #7c3aed 0%, rgba(124, 58, 237, 0) 70%);
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(24px, 32px) scale(1.1); }
+    }
+
+    #rainCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.65;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Liquid Glass Surface Mixin */
+    .liquid {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(185%);
+      -webkit-backdrop-filter: blur(28px) saturate(185%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .liquid::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.05) 38%, rgba(255, 255, 255, 0.2) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 2px;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+    }
+    h1 {
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    }
+    .subtitle {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 18px rgba(0, 0, 0, 0.18);
+    }
+    button.pill {
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+    button.pill:active {
+      transform: scale(0.95);
+    }
+
+    /* Search Bar */
+    .search-box {
+      position: relative;
+      display: flex;
+      gap: 8px;
+    }
+    .search-input {
+      flex: 1;
+      border-radius: 999px;
+      padding: 12px 18px;
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.13);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px rgba(0, 0, 0, 0.16);
+    }
+    .search-input::placeholder {
+      color: rgba(248, 250, 252, 0.62);
+    }
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 24px rgba(0, 0, 0, 0.16);
+      color: var(--text);
+      font-size: 1.05rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease;
+    }
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .search-results {
+      position: absolute;
+      top: 52px;
+      left: 0;
+      right: 0;
+      border-radius: 20px;
+      overflow: hidden;
+      z-index: 30;
+      display: none;
+      max-height: 240px;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+    .search-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: rgba(255, 255, 255, 0.12); }
+    .search-sub { font-size: 0.72rem; color: var(--muted); }
+
+    /* Favorite Chips */
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 2px 4px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      color: var(--muted);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      transition: all 0.2s ease;
+    }
+    .chip.active {
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    }
+    .chip-del { font-size: 0.7rem; opacity: 0.65; margin-left: 2px; }
+
+    /* Alert Banner */
+    .alert-banner {
+      display: none;
+      border-radius: 20px;
+      padding: 12px 16px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.2);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      color: #fef3c7;
+    }
+    .alert-banner.danger {
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(248, 113, 113, 0.22);
+      color: #fee2e2;
+    }
+
+    /* Main Cards */
+    .card {
+      border-radius: 26px;
+      padding: 18px;
+    }
+
+    .city-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .city-badge {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+    }
+    .fav-toggle {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
+      width: 34px;
+      height: 34px;
+      font-size: 1.05rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 0 14px;
+    }
+    .temp {
+      font-size: 3.9rem;
+      font-weight: 700;
+      letter-spacing: -2px;
+      line-height: 1;
+      text-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+    }
+    .condition {
+      margin-top: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .feels {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .icon {
+      font-size: 4.1rem;
+      filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.28));
+    }
+
+    /* Smart Advice Pill */
+    .advice-box {
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 16px;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      line-height: 1.4;
+      color: rgba(255, 255, 255, 0.94);
+      margin-bottom: 14px;
+    }
+
+    /* Stats Grid */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+    }
+    .stat-box {
+      background: var(--glass-strong);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 11px 8px;
+      text-align: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .stat-label { font-size: 0.68rem; color: var(--muted); font-weight: 500; }
+    .stat-val { font-size: 0.95rem; font-weight: 700; margin-top: 4px; color: #ffffff; }
+
+    /* Sun & AQI Row */
+    .dual-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-top: 9px;
+    }
+    .mini-card {
+      background: var(--glass-strong);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+    }
+    .aqi-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #0f172a;
+      background: var(--good);
+    }
+
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* 24-Hour Scroll */
+    .hourly-list {
+      display: flex;
+      gap: 9px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .hourly-list::-webkit-scrollbar { display: none; }
+    .hour-item {
+      min-width: 72px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 11px 6px;
+      text-align: center;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .hour-rain { color: var(--rain); font-weight: 700; margin-top: 4px; font-size: 0.72rem; }
+    .hour-wind { color: var(--muted); font-size: 0.66rem; margin-top: 2px; }
+
+    /* 7-Day Forecast with Apple Temp Range Bars */
+    .daily-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .day-row {
+      display: grid;
+      grid-template-columns: 1fr 0.45fr 0.65fr 1.55fr;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+    }
+    .day-name { font-weight: 600; }
+    .day-icon { text-align: center; font-size: 1.25rem; }
+    .day-rain { text-align: center; color: var(--rain); font-size: 0.76rem; font-weight: 700; }
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .range-min { color: var(--muted); font-weight: 500; min-width: 24px; text-align: right; }
+    .range-max { min-width: 24px; }
+    .range-track {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      position: relative;
+      overflow: hidden;
+    }
+    .range-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #fbbf24 55%, #f97316 100%);
+    }
+
+    /* Footer */
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+    }
+    .updated { font-size: 0.72rem; color: var(--muted); }
+    .error { color: #fecaca; font-size: 0.8rem; margin-top: 10px; }
+    .credit {
+      text-align: center;
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.55);
+      margin-top: 4px;
+      letter-spacing: 0.3px;
+    }
+  </style>
+</head>
+<body class="bg-cloudy">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  <canvas id="rainCanvas"></canvas>
+
+  <main class="app">
+    <header>
+      <div class="brand">
+        <h1>Ara's Weather App</h1>
+        <span class="subtitle">Liquid Glass Edition • ශ්‍රී ලංකාව</span>
+      </div>
+      <div class="header-controls">
+        <button id="unitBtn" class="pill" title="ඒකකය මාරු කරන්න">°C</button>
+        <span id="status" class="pill">පූරණය වෙමින්...</span>
+      </div>
+    </header>
+
+    <div class="search-box">
+      <input id="searchInput" class="search-input" type="text" placeholder="නගරයක් සොයන්න (Kandy, Galle, Negombo)..." autocomplete="off" />
+      <button id="gpsBtn" class="icon-btn" title="මගේ ස්ථානය (GPS)">📍</button>
+      <button id="voiceBtn" class="icon-btn" title="හඬින් අසන්න (Read Weather)">🔊</button>
+      <div id="searchResults" class="search-results"></div>
+    </div>
+
+    <div id="chips" class="chips"></div>
+    <div id="alertBanner" class="alert-banner"></div>
+
+    <section class="card liquid">
+      <div class="city-row">
+        <div id="cityLabel" class="city-badge">ගම්පහ</div>
+        <button id="favBtn" class="fav-toggle" title="ප්‍රියතම ලැයිස්තුවට එකතු කරන්න">☆</button>
+      </div>
+
+      <div class="hero">
+        <div>
+          <div id="temp" class="temp">--°</div>
+          <div id="condition" class="condition">දත්ත ලබාගනිමින්...</div>
+          <div id="feels" class="feels">දැනෙන උෂ්ණත්වය: --°</div>
+        </div>
+        <div id="icon" class="icon">⛅</div>
+      </div>
+
+      <div id="adviceBox" class="advice-box">✨ කාලගුණ උපදෙස් ලබාගනිමින්...</div>
+
+      <div class="stats">
+        <div class="stat-box">
+          <div class="stat-label">වැසි %</div>
+          <div id="rain" class="stat-val">--%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">සුළඟ</div>
+          <div id="wind" class="stat-val">--</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">ආර්ද්‍රතාවය</div>
+          <div id="humidity" class="stat-val">--%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">UV දර්ශකය</div>
+          <div id="uv" class="stat-val">--</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">වලාකුළු</div>
+          <div id="cloud" class="stat-val">--%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">වායු පීඩනය</div>
+          <div id="pressure" class="stat-val">--</div>
+        </div>
+      </div>
+
+      <div class="dual-row">
+        <div class="mini-card"><span>🌅 හිරු උදාව</span><strong id="sunrise">--:--</strong></div>
+        <div class="mini-card"><span>🌇 හිරු බැසීම</span><strong id="sunset">--:--</strong></div>
+      </div>
+
+      <div class="dual-row">
+        <div class="mini-card">
+          <span>🌬️ වායු තත්ත්වය (AQI)</span>
+          <span id="aqiBadge" class="aqi-badge">--</span>
+        </div>
+        <div class="mini-card">
+          <span>🌙 දිවා / රාත්‍රී</span>
+          <strong id="dayState">--</strong>
+        </div>
+      </div>
+
+      <div id="error" class="error"></div>
+    </section>
+
+    <section class="card liquid">
+      <div class="section-title">
+        <span>ඊළඟ පැය 24</span>
+        <span style="font-size:0.7rem;text-transform:none;">Scroll කරන්න →</span>
+      </div>
+      <div id="hourly" class="hourly-list"></div>
+    </section>
+
+    <section class="card liquid">
+      <div class="section-title">
+        <span>දින 7ක පුරෝකථනය</span>
+        <span style="font-size:0.7rem;text-transform:none;">අවම — උපරිම</span>
+      </div>
+      <div id="daily" class="daily-list"></div>
+    </section>
+
+    <div class="actions">
+      <span id="updated" class="updated">අවසන් යාවත්කාලීනය: --</span>
+      <button id="refreshBtn" class="pill">↻ අලුත් කරන්න</button>
+    </div>
+
+    <div class="credit">Designed for Ara's Weather App</div>
+  </main>
+
+  <script>
+    const DEFAULT_CITIES = [
+      { id: "gampaha", name: "ගම්පහ", lat: 7.0917, lon: 79.9999 },
+      { id: "colombo", name: "කොළඹ", lat: 6.9271, lon: 79.8612 }
+    ];
+
+    const WMO = {
+      0: ["පැහැදිලි අහස", "☀️", "clear"],
+      1: ["බොහෝ දුරට පැහැදිලි", "🌤️", "clear"],
+      2: ["මඳක් වලාකුළු සහිත", "⛅", "cloudy"],
+      3: ["වලාකුළු සහිත", "☁️", "cloudy"],
+      45: ["මීදුම", "🌫️", "cloudy"],
+      48: ["ඝන මීදුම", "🌫️", "cloudy"],
+      51: ["සැහැල්ලු පොද වැස්ස", "🌦️", "rain"],
+      53: ["පොද වැස්ස", "🌦️", "rain"],
+      55: ["තද පොද වැස්ස", "🌧️", "rain"],
+      61: ["සැහැල්ලු වැස්ස", "🌦️", "rain"],
+      63: ["මධ්‍යම වැස්ස", "🌧️", "rain"],
+      65: ["තද වැස්ස", "🌧️", "rain"],
+      80: ["වැසි වාර", "🌦️", "rain"],
+      81: ["මධ්‍යම වැසි වාර", "🌧️", "rain"],
+      82: ["අධික වැසි වාර", "⛈️", "storm"],
+      95: ["ගිඟුරුම් සහිත වැස්ස", "⛈️", "storm"],
+      96: ["ගිඟුරුම් සහිත තද වැස්ස", "⛈️", "storm"],
+      99: ["දරුණු කුණාටු වැස්ස", "⛈️", "storm"]
+    };
+
+    const DAY_NAMES = ["ඉරිදා", "සඳුදා", "අඟහ.", "බදාදා", "බ්‍රහස්.", "සිකු.", "සෙන."];
+    const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
+    let favorites = loadFavorites();
+    let currentCity = favorites[0] || DEFAULT_CITIES[0];
+    let unit = localStorage.getItem("weather_unit") || "C";
+    let lastData = null;
+    let lastAqi = null;
+    let lastOffline = false;
+    let lastSavedAt = null;
+    let isRaining = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    // Rain Animation Canvas
+    const canvas = $("rainCanvas");
+    const ctx = canvas.getContext("2d");
+    let drops = [];
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    drops = Array.from({ length: 85 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      len: 12 + Math.random() * 14,
+      speed: 7 + Math.random() * 7
+    }));
+    function animateRain() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (isRaining) {
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.36)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (const d of drops) {
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x - 2, d.y + d.len);
+          d.y += d.speed;
+          d.x -= 0.7;
+          if (d.y > canvas.height) {
+            d.y = -20;
+            d.x = Math.random() * canvas.width;
+          }
+        }
+        ctx.stroke();
+      }
+      requestAnimationFrame(animateRain);
+    }
+    animateRain();
+
+    function applyBackground(theme, isDay = 1) {
+      document.body.classList.remove("bg-clear-day", "bg-clear-night", "bg-cloudy", "bg-rain", "bg-storm");
+      if (theme === "clear") {
+        document.body.classList.add(isDay ? "bg-clear-day" : "bg-clear-night");
+        isRaining = false;
+      } else if (theme === "rain") {
+        document.body.classList.add("bg-rain");
+        isRaining = true;
+      } else if (theme === "storm") {
+        document.body.classList.add("bg-storm");
+        isRaining = true;
+      } else {
+        document.body.classList.add("bg-cloudy");
+        isRaining = false;
+      }
+    }
+
+    function fmtTemp(c) {
+      if (c === null || c === undefined || isNaN(c)) return "--°";
+      return unit === "F" ? `${Math.round((c * 9) / 5 + 32)}°` : `${Math.round(c)}°`;
+    }
+
+    function windDirLabel(deg) {
+      return DIRS[Math.round(deg / 45) % 8] || "";
+    }
+
+    function loadFavorites() {
+      try {
+        const raw = localStorage.getItem("ara_weather_favorites");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      } catch {}
+      return [...DEFAULT_CITIES];
+    }
+
+    function saveFavorites() {
+      localStorage.setItem("ara_weather_favorites", JSON.stringify(favorites));
+    }
+
+    function isFavorite(id) {
+      return favorites.some((c) => c.id === id);
+    }
+
+    function renderChips() {
+      const container = $("chips");
+      container.innerHTML = "";
+      favorites.forEach((city) => {
+        const btn = document.createElement("button");
+        btn.className = "chip" + (city.id === currentCity.id ? " active" : "");
+        btn.innerHTML = `<span>${city.name}</span>`;
+        if (favorites.length > 1 && city.id !== "gampaha" && city.id !== "colombo") {
+          const del = document.createElement("span");
+          del.className = "chip-del";
+          del.textContent = "✕";
+          del.addEventListener("click", (e) => {
+            e.stopPropagation();
+            favorites = favorites.filter((c) => c.id !== city.id);
+            saveFavorites();
+            if (currentCity.id === city.id) {
+              currentCity = favorites[0];
+              fetchWeather(currentCity);
+            }
+            renderChips();
+            updateFavIcon();
+          });
+          btn.appendChild(del);
+        }
+        btn.addEventListener("click", () => {
+          currentCity = city;
+          renderChips();
+          const cached = loadCache(city.id);
+          if (cached) render(city.name, cached.data, cached.aqi, true, cached.savedAt);
+          fetchWeather(city);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function updateFavIcon() {
+      $("favBtn").textContent = isFavorite(currentCity.id) ? "⭐" : "☆";
+    }
+
+    $("favBtn").addEventListener("click", () => {
+      if (isFavorite(currentCity.id)) {
+        if (favorites.length > 1) {
+          favorites = favorites.filter((c) => c.id !== currentCity.id);
+        }
+      } else {
+        favorites.push({ ...currentCity });
+      }
+      saveFavorites();
+      renderChips();
+      updateFavIcon();
+    });
+
+    function cacheKey(id) { return `ara_weather_cache_${id}`; }
+    function saveCache(id, name, data, aqi) {
+      localStorage.setItem(cacheKey(id), JSON.stringify({
+        name,
+        aqi,
+        savedAt: new Date().toISOString(),
+        data
+      }));
+    }
+    function loadCache(id) {
+      try {
+        const raw = localStorage.getItem(cacheKey(id));
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function decodeWeather(code) {
+      return WMO[code] || ["විවිධ කාලගුණය", "🌡️", "cloudy"];
+    }
+
+    function buildAdvice(theme, rainNow, tempC, windKmh) {
+      if (theme === "storm") return "⛈️ කුණාටු තත්ත්වයක්! එළියට යනවා නම් විශේෂයෙන් ප්‍රවේශම් වන්න.";
+      if (rainNow >= 65) return "☔ වැස්ස එන්න ලොකු ඉඩක් තියෙනවා — කුඩයක් හෝ රේන් කෝට් එකක් අරන් යන්න.";
+      if (tempC >= 32) return "🥵 ටිකක් රස්නෙයි — වතුර වැඩිපුර බොන්න, අව්වේ වැඩි වෙලා ඉන්න එපා.";
+      if (windKmh >= 28) return "💨 සුළඟ ටිකක් තදයි — බයික් එකක යනවා නම් කල්පනාවෙන් යන්න.";
+      return "✨ කාලගුණය සාමාන්‍යයෙන් හොඳයි — ගමනක් යන්න නියම වෙලාවක්!";
+    }
+
+    function renderAqi(aqiVal) {
+      const badge = $("aqiBadge");
+      if (aqiVal === null || aqiVal === undefined) {
+        badge.textContent = "N/A";
+        badge.style.background = "rgba(255,255,255,0.25)";
+        badge.style.color = "#fff";
+        return;
+      }
+      if (aqiVal <= 50) {
+        badge.textContent = `${aqiVal} • හොඳයි`;
+        badge.style.background = "#4ade80";
+        badge.style.color = "#052e16";
+      } else if (aqiVal <= 100) {
+        badge.textContent = `${aqiVal} • මධ්‍යම`;
+        badge.style.background = "#fbbf24";
+        badge.style.color = "#451a03";
+      } else {
+        badge.textContent = `${aqiVal} • අඩුයි`;
+        badge.style.background = "#f87171";
+        badge.style.color = "#450a0a";
+      }
+    }
+
+    function render(name, payload, aqiVal = null, isOffline = false, savedAt = null) {
+      lastData = payload;
+      lastAqi = aqiVal;
+      lastOffline = isOffline;
+      lastSavedAt = savedAt;
+
+      const { current, hourly, daily } = payload;
+      const [label, icon, theme] = decodeWeather(current.weather_code);
+      applyBackground(theme, current.is_day);
+
+      $("cityLabel").textContent = name;
+      updateFavIcon();
+      $("temp").textContent = fmtTemp(current.temperature_2m);
+      $("feels").textContent = `දැනෙන උෂ්ණත්වය: ${fmtTemp(current.apparent_temperature)}${unit}`;
+      $("condition").textContent = label;
+      $("icon").textContent = icon;
+      $("wind").textContent = `${Math.round(current.wind_speed_10m)} km/h ${windDirLabel(current.wind_direction_10m)}`;
+      $("humidity").textContent = `${current.relative_humidity_2m}%`;
+      $("cloud").textContent = `${current.cloud_cover ?? "--"}%`;
+      $("pressure").textContent = `${Math.round(current.surface_pressure ?? 0)} hPa`;
+      $("dayState").textContent = current.is_day ? "☀️ දවල්" : "🌙 රාත්‍රී";
+
+      const nowIso = current.time.slice(0, 13);
+      let startIdx = hourly.time.findIndex((t) => t.startsWith(nowIso));
+      if (startIdx < 0) startIdx = 0;
+
+      const rainNow = hourly.precipitation_probability[startIdx] ?? 0;
+      $("rain").textContent = `${rainNow}%`;
+      $("adviceBox").textContent = buildAdvice(theme, rainNow, current.temperature_2m, current.wind_speed_10m);
+
+      const uvVal = hourly.uv_index ? hourly.uv_index[startIdx] : null;
+      $("uv").textContent = uvVal !== null && uvVal !== undefined ? uvVal.toFixed(1) : "--";
+
+      if (daily && daily.sunrise && daily.sunset) {
+        $("sunrise").textContent = daily.sunrise[0].slice(11, 16);
+        $("sunset").textContent = daily.sunset[0].slice(11, 16);
+      }
+
+      renderAqi(aqiVal);
+
+      // Rain / Storm Alert (next 3 hours)
+      const next3Rain = hourly.precipitation_probability.slice(startIdx, startIdx + 3);
+      const maxRain = Math.max(...next3Rain, 0);
+      const alertEl = $("alertBanner");
+      if (theme === "storm" || maxRain >= 75) {
+        alertEl.style.display = "block";
+        alertEl.className = "alert-banner danger";
+        alertEl.textContent = `⚠️ අනතුරු ඇඟවීම: ඊළඟ පැය 3 ඇතුළත වැසි සම්භාවිතාව ${maxRain}% දක්වා ඉහළයි!`;
+      } else if (maxRain >= 50) {
+        alertEl.style.display = "block";
+        alertEl.className = "alert-banner";
+        alertEl.textContent = `🌦️ දැනුම්දීම: ඊළඟ පැය 3 ඇතුළත වැසි ඇතිවීමේ ${maxRain}% සම්භාවිතාවක් තියෙනවා.`;
+      } else {
+        alertEl.style.display = "none";
+      }
+
+      // 24-hour forecast
+      const list = $("hourly");
+      list.innerHTML = "";
+      for (let i = startIdx; i < Math.min(startIdx + 24, hourly.time.length); i++) {
+        const timeStr = hourly.time[i].slice(11, 16);
+        const tempVal = fmtTemp(hourly.temperature_2m[i]);
+        const rainVal = hourly.precipitation_probability[i] ?? 0;
+        const windVal = Math.round(hourly.wind_speed_10m?.[i] ?? 0);
+        const [, hIcon] = decodeWeather(hourly.weather_code[i]);
+
+        const el = document.createElement("div");
+        el.className = "hour-item";
+        el.innerHTML = `
+          <div>${i === startIdx ? "දැන්" : timeStr}</div>
+          <div style="font-size:1.3rem;margin:5px 0">${hIcon}</div>
+          <div style="font-weight:700">${tempVal}</div>
+          <div class="hour-rain">💧 ${rainVal}%</div>
+          <div class="hour-wind">💨 ${windVal}</div>
+        `;
+        list.appendChild(el);
+      }
+
+      // 7-day forecast with Apple-style Temperature Range Bars
+      const dailyList = $("daily");
+      dailyList.innerHTML = "";
+      if (daily && daily.time) {
+        const weekMin = Math.min(...daily.temperature_2m_min);
+        const weekMax = Math.max(...daily.temperature_2m_max);
+        const span = Math.max(weekMax - weekMin, 1);
+
+        for (let i = 0; i < daily.time.length; i++) {
+          const d = new Date(daily.time[i] + "T00:00:00");
+          const dayLabel = i === 0 ? "අද" : i === 1 ? "හෙට" : DAY_NAMES[d.getDay()];
+          const [, dIcon] = decodeWeather(daily.weather_code[i]);
+          const minRaw = daily.temperature_2m_min[i];
+          const maxRaw = daily.temperature_2m_max[i];
+          const dRain = daily.precipitation_probability_max[i] ?? 0;
+
+          const leftPct = ((minRaw - weekMin) / span) * 100;
+          const widthPct = Math.max(((maxRaw - minRaw) / span) * 100, 12);
+
+          const row = document.createElement("div");
+          row.className = "day-row";
+          row.innerHTML = `
+            <div class="day-name">${dayLabel}</div>
+            <div class="day-icon">${dIcon}</div>
+            <div class="day-rain">💧 ${dRain}%</div>
+            <div class="range-wrap">
+              <span class="range-min">${fmtTemp(minRaw)}</span>
+              <div class="range-track">
+                <div class="range-fill" style="left:${leftPct}%;width:${widthPct}%;"></div>
+              </div>
+              <span class="range-max">${fmtTemp(maxRaw)}</span>
+            </div>
+          `;
+          dailyList.appendChild(row);
+        }
+      }
+
+      const stamp = savedAt ? new Date(savedAt) : new Date();
+      $("updated").textContent = `අවසන් යාවත්කාලීනය: ${stamp.toLocaleTimeString("si-LK", {
+        hour: "2-digit",
+        minute: "2-digit"
+      })}`;
+      $("status").textContent = isOffline ? "Offline" : "සජීවී";
+    }
+
+    async function fetchWeather(city) {
+      const { id, lat, lon, name } = city;
+      const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max&timezone=auto&forecast_days=7`;
+      const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi`;
+
+      $("error").textContent = "";
+      $("status").textContent = "යාවත්කාලීන...";
+
+      try {
+        const [wRes, aRes] = await Promise.allSettled([fetch(weatherUrl), fetch(aqiUrl)]);
+        if (wRes.status !== "fulfilled" || !wRes.value.ok) throw new Error("Weather fetch failed");
+        const data = await wRes.value.json();
+
+        let aqiVal = null;
+        if (aRes.status === "fulfilled" && aRes.value.ok) {
+          const aqiData = await aRes.value.json();
+          aqiVal = aqiData?.current?.us_aqi ?? null;
+        }
+
+        saveCache(id, name, data, aqiVal);
+        render(name, data, aqiVal, false, new Date().toISOString());
+      } catch {
+        const cached = loadCache(id);
+        if (cached) {
+          render(cached.name || name, cached.data, cached.aqi, true, cached.savedAt);
+          $("error").textContent = "අන්තර්ජාල සබඳතාව නැත — අවසන් cache දත්ත පෙන්වයි.";
+        } else {
+          $("status").textContent = "Offline";
+          $("error").textContent = "දත්ත ලබාගැනීමට නොහැකි විය. අන්තර්ජාලය පරීක්ෂා කරන්න.";
+        }
+      }
+    }
+
+    // City Search
+    let searchTimer = null;
+    $("searchInput").addEventListener("input", (e) => {
+      const q = e.target.value.trim();
+      clearTimeout(searchTimer);
+      if (q.length < 2) {
+        $("searchResults").style.display = "none";
+        return;
+      }
+      searchTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`);
+          const data = await res.json();
+          const box = $("searchResults");
+          box.innerHTML = "";
+          if (!data.results || !data.results.length) {
+            box.innerHTML = `<div class="search-item">ප්‍රතිඵල හමු නොවීය</div>`;
+            box.style.display = "block";
+            return;
+          }
+          data.results.forEach((r) => {
+            const item = document.createElement("div");
+            item.className = "search-item";
+            item.innerHTML = `<div><strong>${r.name}</strong><div class="search-sub">${r.admin1 || ""} ${r.country || ""}</div></div><span>→</span>`;
+            item.addEventListener("click", () => {
+              const cityObj = {
+                id: `${r.latitude.toFixed(2)}_${r.longitude.toFixed(2)}`,
+                name: r.name,
+                lat: r.latitude,
+                lon: r.longitude
+              };
+              currentCity = cityObj;
+              $("searchResults").style.display = "none";
+              $("searchInput").value = "";
+              renderChips();
+              fetchWeather(cityObj);
+            });
+            box.appendChild(item);
+          });
+          box.style.display = "block";
+        } catch {
+          $("searchResults").style.display = "none";
+        }
+      }, 320);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box")) $("searchResults").style.display = "none";
+    });
+
+    // GPS
+    $("gpsBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        $("error").textContent = "මෙම බ්‍රව්සරය GPS සඳහා සහය නොදක්වයි.";
+        return;
+      }
+      $("status").textContent = "GPS සොයමින්...";
+      $("error").textContent = "";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          currentCity = {
+            id: "gps",
+            name: "මගේ ස්ථානය (GPS)",
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude
+          };
+          renderChips();
+          fetchWeather(currentCity);
+        },
+        () => {
+          $("status").textContent = "GPS දෝෂයක්";
+          $("error").textContent = "Location අවසරය ලබාදී නැත හෝ GPS ක්‍රියාත්මක නැත.";
+        },
+        { enableHighAccuracy: false, timeout: 10000 }
+      );
+    });
+
+    // Voice Readout
+    $("voiceBtn").addEventListener("click", () => {
+      if (!("speechSynthesis" in window) || !lastData) return;
+      window.speechSynthesis.cancel();
+      const temp = fmtTemp(lastData.current.temperature_2m);
+      const text = `Current temperature in ${currentCity.name} is ${temp} ${unit === "C" ? "Celsius" : "Fahrenheit"}. Humidity is ${lastData.current.relative_humidity_2m} percent.`;
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 0.96;
+      window.speechSynthesis.speak(utter);
+    });
+
+    // Unit Toggle
+    $("unitBtn").textContent = `°${unit}`;
+    $("unitBtn").addEventListener("click", () => {
+      unit = unit === "C" ? "F" : "C";
+      localStorage.setItem("weather_unit", unit);
+      $("unitBtn").textContent = `°${unit}`;
+      if (lastData) render(currentCity.name, lastData, lastAqi, lastOffline, lastSavedAt);
+    });
+
+    $("refreshBtn").addEventListener("click", () => fetchWeather(currentCity));
+
+    // Init
+    renderChips();
+    const initialCache = loadCache(currentCity.id);
+    if (initialCache) render(initialCache.name || currentCity.name, initialCache.data, initialCache.aqi, true, initialCache.savedAt);
+    fetchWeather(currentCity);
+
+    // Real PWA Manifest & Service Worker
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
